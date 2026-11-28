@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, Route, Routes } from "react-router-dom";
 import { api, loadAuth, post, saveAuth } from "./api";
 import type { AuthState, Meta } from "./types";
-import { ROUND_STATUS } from "./ui";
+import { ROUND_STATUS, TEAM_MATCH_STATUS } from "./ui";
 import RegisterPage from "./pages/RegisterPage";
 import PairingPage from "./pages/PairingPage";
 import GamesPage from "./pages/GamesPage";
 import ConfirmPage from "./pages/ConfirmPage";
 import StandingsPage from "./pages/StandingsPage";
+import TeamPage from "./pages/TeamPage";
+import TeamStandingsPage from "./pages/TeamStandingsPage";
 
 function LoginBox({ onLogin }: { onLogin: (a: AuthState) => void }) {
   const [username, setUsername] = useState("chief");
@@ -17,11 +19,11 @@ function LoginBox({ onLogin }: { onLogin: (a: AuthState) => void }) {
     e.preventDefault();
     setError("");
     try {
-      const r = await post<{ token: string; role: string; name: string }>(
+      const r = await post<{ token: string; role: string; name: string; team_id: number | null }>(
         "/auth/login",
         { username, password },
       );
-      const auth = { token: r.token, role: r.role, name: r.name };
+      const auth = { token: r.token, role: r.role, name: r.name, team_id: r.team_id };
       saveAuth(auth);
       onLogin(auth);
     } catch (err) {
@@ -34,6 +36,8 @@ function LoginBox({ onLogin }: { onLogin: (a: AuthState) => void }) {
         <option value="chief">chief（裁判长）</option>
         <option value="ref1">ref1（裁判）</option>
         <option value="ref2">ref2（裁判）</option>
+        <option value="bluecap">bluecap（蓝队队长）</option>
+        <option value="redcap">redcap（红队队长）</option>
       </select>
       <input
         type="password"
@@ -45,6 +49,13 @@ function LoginBox({ onLogin }: { onLogin: (a: AuthState) => void }) {
       {error && <span className="error-text">{error}</span>}
     </form>
   );
+}
+
+function roleLabel(role: string): string {
+  if (role === "chief") return "裁判长";
+  if (role === "referee") return "裁判";
+  if (role === "captain") return "队长";
+  return role;
 }
 
 export default function App() {
@@ -77,14 +88,16 @@ export default function App() {
           <NavLink to="/register">登记</NavLink>
           <NavLink to="/pairing">编排</NavLink>
           <NavLink to="/games">开结赛</NavLink>
+          <NavLink to="/team">团体轮</NavLink>
           <NavLink to="/confirm">选手确认</NavLink>
           <NavLink to="/standings">积分榜</NavLink>
+          <NavLink to="/team-standings">团体分</NavLink>
         </nav>
         <div className="auth-area">
           {auth ? (
             <>
               <span className="user-chip">
-                {auth.name}（{auth.role === "chief" ? "裁判长" : "裁判"}）
+                {auth.name}（{roleLabel(auth.role)}）
               </span>
               <button onClick={logout}>退出</button>
             </>
@@ -98,9 +111,14 @@ export default function App() {
           <span>{meta.tournament.name}</span>
           {meta.round && (
             <span className={`round-chip status-${meta.round.status}`}>
-              第{meta.round.number}轮 · {ROUND_STATUS[meta.round.status] || meta.round.status}
+              个人赛 第{meta.round.number}轮 · {ROUND_STATUS[meta.round.status] || meta.round.status}
               {meta.round.status === "published" &&
                 ` · 已确认 ${meta.current_round_games.confirmed}/${meta.current_round_games.total} 局`}
+            </span>
+          )}
+          {meta.team_match && (
+            <span className="round-chip status-team">
+              团体 第{meta.team_match.number}场 · {TEAM_MATCH_STATUS[meta.team_match.status] || meta.team_match.status}
             </span>
           )}
           <span>注册选手 {meta.players} 人</span>
@@ -112,8 +130,10 @@ export default function App() {
           <Route path="/register" element={<RegisterPage auth={auth} onChanged={refreshMeta} />} />
           <Route path="/pairing" element={<PairingPage auth={auth} onChanged={refreshMeta} />} />
           <Route path="/games" element={<GamesPage auth={auth} onChanged={refreshMeta} />} />
+          <Route path="/team" element={<TeamPage auth={auth} onChanged={refreshMeta} />} />
           <Route path="/confirm" element={<ConfirmPage />} />
           <Route path="/standings" element={<StandingsPage />} />
+          <Route path="/team-standings" element={<TeamStandingsPage />} />
         </Routes>
       </main>
       <footer className="footer">

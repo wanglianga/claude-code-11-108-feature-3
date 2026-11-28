@@ -19,4 +19,5 @@ def login(body: LoginIn, db: Session = Depends(get_db)):
         "role": user.role,
         "name": user.display_name,
         "username": user.username,
+        "team_id": user.team_id,
     }

@@ -35,6 +35,7 @@ def create_token(user: User) -> str:
         "sub": user.username,
         "role": user.role,
         "name": user.display_name,
+        "team_id": user.team_id,
         "exp": datetime.now(timezone.utc) + timedelta(minutes=JWT_EXPIRE_MINUTES),
     }
     return jwt.encode(payload, JWT_SECRET, algorithm="HS256")
@@ -65,4 +66,24 @@ def require_staff(user: User = Depends(get_current_user)) -> User:
 def require_chief(user: User = Depends(get_current_user)) -> User:
     if user.role != "chief":
         raise HTTPException(403, "需要裁判长权限")
+    return user
+
+
+def get_optional_user(
+    cred: HTTPAuthorizationCredentials | None = Depends(bearer),
+    db: Session = Depends(get_db),
+) -> User | None:
+    """公开只读接口可选携带登录；无凭证按匿名访客处理。"""
+    if cred is None:
+        return None
+    try:
+        payload = jwt.decode(cred.credentials, JWT_SECRET, algorithms=["HS256"])
+    except jwt.PyJWTError:
+        return None
+    return db.query(User).filter(User.username == payload.get("sub")).first()
+
+
+def require_captain(user: User = Depends(get_current_user)) -> User:
+    if user.role != "captain" or user.team_id is None:
+        raise HTTPException(403, "需要队长权限")
     return user

@@ -21,6 +21,14 @@ def meta(db: Session = Depends(get_db)):
             "total": len(games),
             "confirmed": len([g for g in games if g.status == "confirmed"]),
         }
+    from ..models import TeamMatch
+
+    tm = (
+        db.query(TeamMatch)
+        .filter(TeamMatch.tournament_id == tournament.id)
+        .order_by(TeamMatch.number.desc())
+        .first()
+    )
     return {
         "tournament": {"id": tournament.id, "name": tournament.name},
         "round": None if rnd is None else {
@@ -28,6 +36,10 @@ def meta(db: Session = Depends(get_db)):
         },
         "players": db.query(Player).count(),
         "current_round_games": game_stats,
+        "team_match": None if tm is None else {
+            "id": tm.id, "number": tm.number, "status": tm.status,
+            "protocol": tm.protocol,
+        },
     }
 
 

@@ -1,13 +1,35 @@
 """种子数据：人物、俱乐部与赛规均为虚构，不对应任何真实协会。"""
 from sqlalchemy.orm import Session
 
-from .models import Player, Round, Tournament, User
+from .models import Player, Round, Team, TeamPlayer, Tournament, User
 from .security import hash_password
 
 USERS = [
-    ("chief", "chief123", "chief", "裁判长·周衡"),
-    ("ref1", "ref123", "referee", "裁判·吴启"),
-    ("ref2", "ref123", "referee", "裁判·郑岚"),
+    ("chief", "chief123", "chief", "裁判长·周衡", None),
+    ("ref1", "ref123", "referee", "裁判·吴启", None),
+    ("ref2", "ref123", "referee", "裁判·郑岚", None),
+    ("bluecap", "blue123", "captain", "蓝队队长·蓝澈", "BLUE"),
+    ("redcap", "red123", "captain", "红队队长·红砺", "RED"),
+]
+
+TEAMS = [
+    # code, name, color, captain_username
+    ("BLUE", "蓝队", "blue", "bluecap"),
+    ("RED", "红队", "red", "redcap"),
+]
+
+TEAM_PLAYERS = [
+    # team code, code, name, seed, approved
+    ("BLUE", "B01", "蓝川", 1, True),
+    ("BLUE", "B02", "蓝屿", 2, True),
+    ("BLUE", "B03", "蓝汀", 3, True),
+    ("BLUE", "B04", "蓝砚", 4, True),
+    ("BLUE", "B05", "蓝棹", 5, False),  # 未核准：提交名单时必须被拒
+    ("RED", "R01", "红叶", 1, True),
+    ("RED", "R02", "红岩", 2, True),
+    ("RED", "R03", "红枫", 3, True),
+    ("RED", "R04", "红烛", 4, True),
+    ("RED", "R05", "红缨", 5, False),  # 未核准
 ]
 
 PLAYERS = [
@@ -26,11 +48,22 @@ TOURNAMENT_NAME = "星澜杯·虚构积分编排赛（人物与赛规均为虚�
 
 
 def seed(db: Session) -> None:
-    for username, password, role, display in USERS:
+    teams: dict[str, Team] = {}
+    for code, name, color, captain in TEAMS:
+        team = Team(code=code, name=name, color=color, captain_username=captain)
+        db.add(team)
+        teams[code] = team
+    db.flush()
+    for username, password, role, display, team_code in USERS:
         db.add(User(username=username, password_hash=hash_password(password),
-                    role=role, display_name=display))
+                    role=role, display_name=display,
+                    team_id=teams[team_code].id if team_code else None))
     for code, name, club, seed_no, carry in PLAYERS:
         db.add(Player(code=code, name=name, club=club, seed=seed_no, carry_in=carry))
+    for team_code, code, name, seed_no, approved in TEAM_PLAYERS:
+        db.add(TeamPlayer(team_id=teams[team_code].id, code=code, name=name,
+                          seed=seed_no, approved=approved,
+                          approved_by="裁判长·周衡" if approved else None))
     tournament = Tournament(name=TOURNAMENT_NAME)
     db.add(tournament)
     db.flush()
@@ -39,8 +72,13 @@ def seed(db: Session) -> None:
 
 
 def reset_and_seed(db: Session) -> None:
-    from .models import Attendance, Event, Game, Report
-    for model in (Report, Game, Attendance, Event, Round, Tournament, Player, User):
+    from .models import (
+        Attendance, Event, Game, Report, TeamBoard, TeamLineup, TeamMatch, TeamResult,
+        TeamSubstitution,
+    )
+    for model in (Report, Game, Attendance, TeamResult, TeamSubstitution, TeamBoard,
+                  TeamLineup, TeamMatch, Event, Round, Tournament, TeamPlayer, Player,
+                  User, Team):
         db.query(model).delete()
     db.commit()
     seed(db)

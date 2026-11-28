@@ -30,7 +30,38 @@ export const SOURCE_LABEL: Record<string, string> = {
   players_agreed: "双方一致",
   chief_ruling: "裁判长裁定",
   chief_corrected: "裁判长更正",
+  referee_confirmed: "现场裁判确认",
   bye: "轮空",
+};
+
+export const TEAM_MATCH_STATUS: Record<string, string> = {
+  pending: "待双方接受协议",
+  open: "名单提交/待公开",
+  revealed: "已按协议揭示·待裁判生成三盘",
+  boards: "三盘进行中",
+  completed: "整队结果已确认",
+};
+
+export const PROTOCOL_LABEL: Record<string, string> = {
+  simultaneous: "同时揭示",
+  sequential: "顺序公开",
+};
+
+export const TEAM_BOARD_STATUS: Record<string, string> = {
+  open: "未开盘",
+  confirmed: "已确认",
+};
+
+export const TEAM_BOARD_RESULT: Record<string, string> = {
+  a_win: "A 方胜",
+  draw: "和棋",
+  b_win: "B 方胜",
+};
+
+export const OUTCOME_LABEL: Record<string, string> = {
+  a_win: "A 方赢下整队",
+  b_win: "B 方赢下整队",
+  draw: "两队和",
 };
 
 export function fmt(n: number | null | undefined): string {
